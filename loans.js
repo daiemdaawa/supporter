@@ -168,11 +168,7 @@
     return { l: l, tin: l.filter((e) => e.t === 'in').reduce((t, e) => t + e.amt, 0), tout: l.filter((e) => e.t === 'out').reduce((t, e) => t + e.amt, 0) };
   }
   function saveCanvas(c, name) {
-    c.toBlob(async (b) => {
-      try {
-        const f = new File([b], name, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return }
-      } catch (e) { }
+    c.toBlob((b) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(b); a.download = name;
       document.body.appendChild(a); a.click();
@@ -181,9 +177,10 @@
   }
   function img() {
     const q = filteredList(), l = q.l, shown = l.slice(0, 60), F0 = 'Cairo,Tahoma,Arial';
-    const W = 1240, rowH = 96, H = 470 + shown.length * rowH + (l.length > shown.length ? 80 : 40);
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const W = 1240, rowH = 96, H = 470 + shown.length * rowH + (l.length > shown.length ? 80 : 40), SS = 2;
+    const c = document.createElement('canvas'); c.width = W * SS; c.height = H * SS;
     const x = c.getContext('2d');
+    x.scale(SS, SS);
     x.direction = 'rtl'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
     const g = x.createLinearGradient(0, 0, W, 300); g.addColorStop(0, '#0a3d91'); g.addColorStop(1, '#1565d8');
     x.fillStyle = g; x.fillRect(0, 0, W, 300);
