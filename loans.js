@@ -37,7 +37,7 @@
     const l = (S.exp || []).filter((x) => x.cat === 'قروض حسن' && !String(x.who || '').trim() && !x.settled);
     return { n: l.length, total: l.reduce((t, x) => t + (+x.amt || 0), 0), items: l };
   }
-  const HIDE_NAMES = ['هاني الحلو', 'عمر حمدان'];
+  const HIDE_NAMES = ['هاني الحلو', 'عمر حمدان', 'شيخ شعبان'];
   const SHOWALL = () => { try { return localStorage.getItem('lz_showall') === '1' } catch (e) { return false } };
   const setShowAll = (v) => { try { v ? localStorage.setItem('lz_showall', '1') : localStorage.removeItem('lz_showall') } catch (e) { } draw(); decorate(); };
   const visible = (o) => SHOWALL() || HIDE_NAMES.indexOf(o.name) < 0;
