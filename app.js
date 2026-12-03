@@ -93,17 +93,7 @@ function setAuth(j, email) {
   AUTH = { access_token: j.access_token, refresh_token: j.refresh_token, email: (j.user && j.user.email) || email || '', exp: Date.now() + (((j.expires_in || 3600) - 90) * 1000) };
   jset(LS_AUTH, AUTH);
 }
-const LS_DEV = 'dev_' + APP_ID;
-function rememberDevice(e, p) { try { jset(LS_DEV, { e: e, p: p }); document.cookie = 'devkeep_' + APP_ID + '=' + encodeURIComponent(JSON.stringify({ e: e, p: p })) + ';path=/;max-age=63072000;SameSite=Lax'; } catch (x) { } }
-function deviceCreds() {
-  let d = jget(LS_DEV, null);
-  if (!d || !d.e || !d.p) { try { const m = document.cookie.match(new RegExp('(?:^|; )devkeep_' + APP_ID + '=([^;]*)')); if (m) { d = JSON.parse(decodeURIComponent(m[1])); jset(LS_DEV, d) } } catch (x) { } }
-  return (d && d.e && d.p) ? d : null;
-}
-function forgetDevice() { try { jset(LS_DEV, null); document.cookie = 'devkeep_' + APP_ID + '=;path=/;max-age=0' } catch (x) { } }
 async function authRefresh() {
-  const cur = jget(LS_AUTH, null);
-  if (cur && cur.refresh_token && (!AUTH || cur.refresh_token !== AUTH.refresh_token)) AUTH = cur;
   if (!AUTH || !AUTH.refresh_token) return false;
   try {
     const r = await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: AUTH.refresh_token }) });
@@ -113,9 +103,8 @@ async function authRefresh() {
 }
 async function authReady() {
   AUTH = jget(LS_AUTH, null);
-  if (AUTH && AUTH.exp && AUTH.exp < Date.now()) { if (!(await authRefresh())) AUTH = null }
-  if (!AUTH) { const d = deviceCreds(); if (d) { try { await signIn(d.e, d.p) } catch (x) { AUTH = null } } }
-  if (!AUTH) { jset(LS_AUTH, null); return false }
+  if (!AUTH) return false;
+  if (!AUTH.exp || AUTH.exp < Date.now()) { if (!(await authRefresh())) { AUTH = null; jset(LS_AUTH, null); return false } }
   return true;
 }
 async function signIn(email, pw) {
@@ -123,7 +112,6 @@ async function signIn(email, pw) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'بيانات الدخول غير صحيحة');
   setAuth(j, email);
-  rememberDevice(email, pw);
 }
 async function signUp(email, pw) {
   const r = await api('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: email, password: pw }) });
@@ -132,7 +120,7 @@ async function signUp(email, pw) {
   if (j.access_token) setAuth(j, email);
   return j;
 }
-function signOut() { AUTH = null; jset(LS_AUTH, null); forgetDevice(); try { sessionStorage.removeItem('in') } catch (e) { } location.reload() }
+function signOut() { AUTH = null; jset(LS_AUTH, null); try { sessionStorage.removeItem('in') } catch (e) { } location.reload() }
 async function checkAccess() {
   if (!CLOUD || !AUTH) return true;
   try {
