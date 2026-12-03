@@ -37,7 +37,11 @@
     const l = (S.exp || []).filter((x) => x.cat === 'قروض حسن' && !String(x.who || '').trim() && !x.settled);
     return { n: l.length, total: l.reduce((t, x) => t + (+x.amt || 0), 0), items: l };
   }
-  const owing = () => loans().filter((o) => o.left > 0.005);
+  const HIDE_NAMES = ['هاني الحلو', 'عمر حمدان'];
+  const SHOWALL = () => { try { return localStorage.getItem('lz_showall') === '1' } catch (e) { return false } };
+  const setShowAll = (v) => { try { v ? localStorage.setItem('lz_showall', '1') : localStorage.removeItem('lz_showall') } catch (e) { } draw(); decorate(); };
+  const visible = (o) => SHOWALL() || HIDE_NAMES.indexOf(o.name) < 0;
+  const owing = () => loans().filter((o) => o.left > 0.005 && visible(o));
 
   /* ---------- السجل ---------- */
   function entries() {
@@ -198,7 +202,7 @@
   }
 
   function loansBody() {
-    const l = loans().sort((a, b) => b.left - a.left);
+    const l = loans().sort((a, b) => b.left - a.left).filter(visible);
     const un = unassigned();
     const tot = owing().reduce((t, o) => t + o.left, 0);
     return `
@@ -207,9 +211,10 @@
         <div><span>${owing().length}</span><small>عليه قرض</small></div>
       </div>
       ${l.length ? l.map(loanHTML).join('') : '<div class="lzcard" style="text-align:center;color:var(--mut)">لا توجد قروض مسجّلة</div>'}
-      ${un.n ? `<div class="lzcard"><b>بدون اسم مقترض</b><small style="color:var(--mut);display:block;margin-top:4px">${F(un.total)} ج في ${un.n} بند — حدد المقترض علشان يظهر في التنبيه</small>
+      ${(un.n && SHOWALL()) ? `<div class="lzcard"><b>بدون اسم مقترض</b><small style="color:var(--mut);display:block;margin-top:4px">${F(un.total)} ج في ${un.n} بند — حدد المقترض علشان يظهر في التنبيه</small>
         ${un.items.map((x) => `<div class="lzrow" style="box-shadow:none;background:var(--soft);margin-top:8px"><div class="tx"><b>${esc(x.item)}</b><small>${MON(x.m)} • ${F(x.amt)} ج</small></div><button class="lzbtn sm" onclick="LZ.assign('${x.id}')">تحديد</button></div>`).join('')}
       </div>` : ''}
+      ${(loans().filter((o) => o.left > 0.005 && !visible(o)).length || un.n) ? `<div style="text-align:center;margin-top:12px"><button class="lzbtn sm" onclick="LZ.showall()">${SHOWALL() ? 'إخفاء الآخرين من التنبيه' : 'إظهار كل المقترضين'}</button></div>` : ''}
       <p style="color:var(--mut);text-align:center;font-size:14px;margin-top:14px">القرض = مصروف بفئة «قروض حسن» مع اسم المقترض. السداد = مبلغ وارد معلَّم «سداد قرض».</p>`;
   }
   function loanHTML(o) {
@@ -255,7 +260,7 @@
         d.innerHTML = `<div class="hd"><span style="font-size:22px">🔔</span><b>قروض مستحقة</b><button class="lzbtn sm" onclick="LZ.open('loans')">الكل</button></div>
           <div class="tot">${F(tot)} ج</div>
           <div>${o.slice(0, 4).map((x) => `<span class="lzchip">${esc(x.name)} ${F(x.left)}</span>`).join('')}</div>
-          ${unassigned().n ? `<small style="display:block;margin-top:8px;color:var(--mut)">+ ${F(unassigned().total)} ج قروض بدون اسم مقترض</small>` : ''}`;
+          ${(unassigned().n && SHOWALL()) ? `<small style="display:block;margin-top:8px;color:var(--mut)">+ ${F(unassigned().total)} ج قروض بدون اسم مقترض</small>` : ''}`;
         main.insertBefore(d, main.firstChild);
       }
     }
@@ -320,6 +325,7 @@
     f: (k, v) => { st[k] = v; draw(); },
     clear: () => { st.type = 'all'; st.m = ''; st.who = ''; st.cat = ''; draw(); },
     repay, assign, see, loans, owing,
+    showall: () => setShowAll(!SHOWALL()),
   };
 
   /* ---------- ربط مع التطبيق ---------- */
