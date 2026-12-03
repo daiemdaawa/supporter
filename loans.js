@@ -327,7 +327,7 @@
       d.id = 'lzlogbtn';
       d.className = 'lzbtn p';
       d.style.cssText = 'width:100%;margin-bottom:12px';
-      d.textContent = '📋 السجل الكامل — كل البنود والفلاتر';
+      d.textContent = '📋 السجل الكامل';
       d.onclick = () => openLog('log');
       main.insertBefore(d, main.firstChild);
     }
