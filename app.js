@@ -274,12 +274,19 @@ function save() {
   PUSH_T = setTimeout(() => pushDoc(true), 700);
 }
 
+const USERS = { 'طارق علي': 'tareq.ali@daem.app' };
+function emailFor(v) {
+  const s = String(v || '').trim();
+  if (s.indexOf('@') > 0) return s.toLowerCase();
+  const k = Object.keys(USERS).find((n) => n.trim().toLowerCase() === s.toLowerCase());
+  return k ? USERS[k] : s.toLowerCase();
+}
 function lg() {
   const up = MODE === 'up';
   $('#ov').innerHTML = `<div class="lg"><div class="card"><div style="font-size:56px">${APP_ICON}</div>
   <h2 style="color:var(--bl2)">${esc(APP_TITLE)}</h2>
   <p style="color:var(--mut);margin:0 0 12px;font-size:15px">${up ? 'أنشئ حسابك، ثم فعّله من لوحة الإدارة' : 'سجّل الدخول لتفتح بياناتك من أي جهاز'}</p>
-  <input id="u" type="email" inputmode="email" placeholder="البريد الإلكتروني" autocomplete="username">
+  <input id="u" type="text" placeholder="${up ? 'البريد الإلكتروني' : 'الاسم أو البريد'}" autocomplete="username">
   <input id="p" type="password" placeholder="كلمة المرور" autocomplete="current-password">
   <div id="er" style="color:var(--rd);margin-bottom:8px;min-height:20px;font-size:14px"></div>
   <button class="btn" style="width:100%" onclick="login()">${up ? 'إنشاء الحساب' : 'دخول'}</button>
@@ -288,7 +295,7 @@ function lg() {
 }
 function mode(m) { MODE = m; lg() }
 async function login() {
-  const em = ($('#u').value || '').trim().toLowerCase(), pw = $('#p').value || '', er = $('#er');
+  const em = emailFor($('#u').value), pw = $('#p').value || '', er = $('#er');
   if (!em || !pw) { er.textContent = 'اكتب البريد وكلمة المرور'; return }
   er.style.color = 'var(--mut)'; er.textContent = 'جارٍ…';
   try {
