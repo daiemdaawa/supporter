@@ -149,10 +149,67 @@
     el.style.display = 'flex';
     const isLog = st.view === 'log';
     el.innerHTML =
-      `<div class="top"><b>${isLog ? '📋 السجل الكامل' : '🤝 القروض (قرض حسن)'}</b><button onclick="LZ.close()">✕</button></div>
+      `<div class="top"><b>${isLog ? '📋 السجل الكامل' : '🤝 القروض (قرض حسن)'}</b><span style="flex:1"></span>${isLog ? '<button onclick="LZ.img()" title="حفظ كصورة">🖼</button>' : ''}<button onclick="LZ.close()">✕</button></div>
        <div class="body">${isLog ? logBody() : loansBody()}</div>`;
   }
 
+  function filteredList() {
+    const all = entries();
+    const l = all.filter((e) => {
+      if (st.type === 'in' && e.t !== 'in') return false;
+      if (st.type === 'out' && e.t !== 'out') return false;
+      if (st.type === 'loan' && !e.loan) return false;
+      if (st.m && e.m !== st.m) return false;
+      if (st.who && e.who !== st.who) return false;
+      if (st.cat && e.cat !== st.cat) return false;
+      return true;
+    });
+    l.sort((a, b) => (a.m < b.m ? 1 : a.m > b.m ? -1 : 0));
+    return { l: l, tin: l.filter((e) => e.t === 'in').reduce((t, e) => t + e.amt, 0), tout: l.filter((e) => e.t === 'out').reduce((t, e) => t + e.amt, 0) };
+  }
+  function saveCanvas(c, name) {
+    c.toBlob(async (b) => {
+      try {
+        const f = new File([b], name, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return }
+      } catch (e) { }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 3000);
+    }, 'image/png');
+  }
+  function img() {
+    const q = filteredList(), l = q.l, shown = l.slice(0, 60), F0 = 'Cairo,Tahoma,Arial';
+    const W = 1240, rowH = 96, H = 470 + shown.length * rowH + (l.length > shown.length ? 80 : 40);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.direction = 'rtl'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, W, 300); g.addColorStop(0, '#0a3d91'); g.addColorStop(1, '#1565d8');
+    x.fillStyle = g; x.fillRect(0, 0, W, 300);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 64px ' + F0;
+    x.fillText('السجل الكامل', W / 2, 130, W - 80);
+    x.font = '36px ' + F0;
+    x.fillText(((S.set && S.set.title) ? S.set.title + ' • ' : '') + new Date().toLocaleDateString('ar-EG-u-nu-latn'), W / 2, 210, W - 80);
+    x.textAlign = 'right'; x.font = 'bold 42px ' + F0;
+    x.fillStyle = '#1e9e5a'; x.fillText('وارد ' + F(q.tin) + ' ج', W - 60, 390);
+    x.fillStyle = '#d92d2d'; x.fillText('صادر ' + F(q.tout) + ' ج', W - 470, 390);
+    x.fillStyle = '#14213d'; x.fillText(l.length + ' بند', W - 880, 390);
+    let y = 460;
+    shown.forEach((e, i) => {
+      if (i % 2 === 0) { x.fillStyle = '#f4f7fd'; x.fillRect(40, y - 34, W - 80, rowH - 10) }
+      x.textAlign = 'right'; x.fillStyle = '#14213d'; x.font = 'bold 36px ' + F0;
+      x.fillText(String(e.title).slice(0, 32), W - 60, y + 6, W - 460);
+      x.fillStyle = '#6b7794'; x.font = '28px ' + F0;
+      const sub = [MON(e.m), e.who, e.cat].filter(Boolean).join(' • ');
+      x.fillText(sub.slice(0, 44), W - 60, y + 48, W - 460);
+      x.textAlign = 'left'; x.fillStyle = e.t === 'in' ? '#1e9e5a' : '#d92d2d'; x.font = 'bold 36px ' + F0;
+      x.fillText((e.t === 'in' ? '+' : '-') + F(e.amt) + ' ج', 60, y + 26);
+      y += rowH;
+    });
+    if (l.length > shown.length) { x.textAlign = 'center'; x.fillStyle = '#6b7794'; x.font = '30px ' + F0; x.fillText('معروض ' + shown.length + ' من ' + l.length + ' بند', W / 2, y + 20) }
+    saveCanvas(c, 'السجل-' + new Date().toLocaleDateString('ar-EG-u-nu-latn').replace(/\//g, '-') + '.png');
+  }
   function logBody() {
     const all = entries();
     const people = [...new Set(all.map((e) => e.who).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
@@ -264,8 +321,8 @@
         main.insertBefore(d, main.firstChild);
       }
     }
-    // زر السجل في الوارد/الصادر
-    if ((tab === 'inc' || tab === 'exp') && !document.getElementById('lzlogbtn')) {
+    // زر السجل الكامل في التقارير
+    if (tab === 'rep' && !document.getElementById('lzlogbtn')) {
       const d = document.createElement('button');
       d.id = 'lzlogbtn';
       d.className = 'lzbtn p';
@@ -326,6 +383,7 @@
     clear: () => { st.type = 'all'; st.m = ''; st.who = ''; st.cat = ''; draw(); },
     repay, assign, see, loans, owing,
     showall: () => setShowAll(!SHOWALL()),
+    img,
   };
 
   /* ---------- ربط مع التطبيق ---------- */
