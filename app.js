@@ -62,7 +62,10 @@ if(r.payers.length>28){x.fillStyle='#6b7794';x.textAlign='center';x.font='44px '
 x.fillStyle='#1e9e5a';x.fillRect(0,H-130,W,130);x.fillStyle='#fff';x.textAlign='center';x.font='bold 54px '+F0;x.fillText(S.set.title+' • '+new Date().toLocaleDateString('ar-EG-u-nu-latn'),W/2,H-50,W-200);
 window.__lc=c;saveCanvas(c,'تقرير-'+new Date().toLocaleDateString('ar-EG-u-nu-latn').replace(/\//g,'-')+'.png');
 $('#ov').innerHTML=`<div class="md"><p>جاهزة للحفظ — لو مفتحش خيار الحفظ اضغط الزر</p><img src="${c.toDataURL('image/png')}"><br><br><button class="btn g" onclick="saveCanvas(window.__lc,'report.png')">⬇️ حفظ الصورة</button> <button class="btn l" onclick="$('#ov').innerHTML=''">إغلاق</button></div>`}
-function vSet(){return `<div class="card"><label>اسم النظام</label><input id="s1" value="${esc(S.set.title)}"><br><br><label>الوصف</label><input id="s2" value="${esc(S.set.sub)}"><br><br><label>الرصيد الافتتاحي (ج)</label><input id="s3" type="number" value="${+S.set.open||0}"><br><br><label>لون الهوية</label><input id="s4" type="color" value="${S.set.color||'#0a3d91'}" style="height:56px"><br><br><label>الشعار (صورة)</label><input type="file" accept="image/*" onchange="lgo(this)"><br><br><label>فئات المصروفات (كل فئة في سطر)</label><textarea id="s5">${esc(S.cats.join('\n'))}</textarea><br><br><button class="btn g" style="width:100%" onclick="ss()">💾 حفظ</button></div>
+function vSet(){
+  if (ROLE && ROLE !== 'owner') return `<div class="card"><b>⚙️ الإعدادات</b><p style="color:var(--mut);line-height:1.7">الإعدادات دي لصاحب الحساب. حسابك يقدر يضيف ويعدّل الوارد والصادر والأعضاء والقروض من الشاشات التانية.</p></div>
+<div class="card"><button class="btn l" style="width:100%" onclick="signOut()">تسجيل الخروج</button></div>`;
+  return `<div class="card"><label>اسم النظام</label><input id="s1" value="${esc(S.set.title)}"><br><br><label>الوصف</label><input id="s2" value="${esc(S.set.sub)}"><br><br><label>الرصيد الافتتاحي (ج)</label><input id="s3" type="number" value="${+S.set.open||0}"><br><br><label>لون الهوية</label><input id="s4" type="color" value="${S.set.color||'#0a3d91'}" style="height:56px"><br><br><label>الشعار (صورة)</label><input type="file" accept="image/*" onchange="lgo(this)"><br><br><label>فئات المصروفات (كل فئة في سطر)</label><textarea id="s5">${esc(S.cats.join('\n'))}</textarea><br><br><button class="btn g" style="width:100%" onclick="ss()">💾 حفظ</button></div>
 <div class="card"><b>نسخة احتياطية</b><textarea id="bk">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:8px"><button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#bk').value)">نسخ</button><button class="btn l" onclick="rs()">استعادة</button></div></div>
 <div class="card"><button class="btn l" style="width:100%;margin-bottom:8px" onclick="if(confirm('استرجاع البيانات الافتراضية؟ سيُستبدل كل شيء.')){S=JSON.parse(JSON.stringify(SEED));save();render()}">↩️ استرجاع بيانات الإكسل الأصلية</button><button class="btn r" style="width:100%;margin-bottom:8px" onclick="if(confirm('مسح كل الوارد والمصروف؟ (الأعضاء يبقون)')){S.inc=[];S.exp=[];save();render()}">🔄 بداية جديدة (مسح الأرقام)</button><button class="btn l" style="width:100%" onclick="sessionStorage.removeItem('in');location.reload()">تسجيل الخروج</button></div>`}
 function ss(){S.set={...S.set,title:$('#s1').value||'داعم',sub:$('#s2').value,open:+$('#s3').value||0,color:$('#s4').value};S.cats=$('#s5').value.split('\n').map(x=>x.trim()).filter(Boolean);save();render()}
@@ -78,7 +81,7 @@ const SB_KEY = CFG.supabaseAnonKey || '';
 const APP_ID = CFG.app || 'app';
 const CLOUD = !!(SB_URL && SB_KEY);
 const LS_DOC = 'doc_' + APP_ID, LS_AUTH = 'auth_' + APP_ID, LS_SNAP = 'snap_' + APP_ID;
-let AUTH = null, REMOTE_TS = 0, SYNC_MSG = '', PUSH_T = null, PUSHING = false, DIRTY = false, NEEDS_ACCESS = false, MODE = 'in';
+let AUTH = null, REMOTE_TS = 0, SYNC_MSG = '', PUSH_T = null, PUSHING = false, DIRTY = false, NEEDS_ACCESS = false, MODE = 'in', ROLE = '';
 
 const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d } };
 const jset = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } };
@@ -127,6 +130,7 @@ async function checkAccess() {
     const r = await api('/rest/v1/app_access?select=role&email=eq.' + encodeURIComponent(AUTH.email));
     if (!r.ok) { NEEDS_ACCESS = true; return false }
     const a = await r.json();
+    ROLE = (a && a[0] && a[0].role) || '';
     NEEDS_ACCESS = !(a && a.length);
   } catch (e) { NEEDS_ACCESS = true; return false }
   return !NEEDS_ACCESS;
